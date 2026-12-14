@@ -1,0 +1,4 @@
+pywin32
+pillow
+pillow-heif
+pywebview>=5.0

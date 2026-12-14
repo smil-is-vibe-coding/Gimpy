@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Gimpy</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <!-- One stroke icon set (1.6px strokes, matched to 13px text). Names follow SF Symbols. -->
+  <svg class="defs" aria-hidden="true">
+    <symbol id="iphone" viewBox="0 0 24 24"><rect x="7" y="2.75" width="10" height="18.5" rx="2.4"/><path d="M10.75 5.25h2.5"/></symbol>
+    <symbol id="arrow.clockwise" viewBox="0 0 24 24"><path d="M19.25 12a7.25 7.25 0 1 1-2.1-5.1"/><path d="M19.25 4.75v4.5h-4.5"/></symbol>
+    <symbol id="photo.on.rectangle" viewBox="0 0 24 24"><rect x="3.75" y="6.75" width="13.5" height="11" rx="1.75"/><path d="M7 3.75h11.5a1.75 1.75 0 0 1 1.75 1.75v9"/><path d="m3.75 15.25 3.6-3.4a1 1 0 0 1 1.38 0l4.52 4.4"/></symbol>
+    <symbol id="calendar" viewBox="0 0 24 24"><rect x="4" y="5.5" width="16" height="14.5" rx="2"/><path d="M4 10h16M8.5 3.5v3.5M15.5 3.5v3.5"/></symbol>
+    <symbol id="checkmark" viewBox="0 0 24 24"><path d="m5.5 12.5 4.25 4.25L18.5 7.5"/></symbol>
+    <symbol id="checkmark.circle" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.25"/><path d="m8.5 12.25 2.5 2.5 4.75-5"/></symbol>
+    <symbol id="play.fill" viewBox="0 0 24 24"><path d="M8 5.75v12.5L18 12z" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="folder" viewBox="0 0 24 24"><path d="M3.75 7.25a1.75 1.75 0 0 1 1.75-1.75h3.9l1.9 1.9h7.2a1.75 1.75 0 0 1 1.75 1.75v7.85a1.75 1.75 0 0 1-1.75 1.75h-13a1.75 1.75 0 0 1-1.75-1.75z"/></symbol>
+    <symbol id="list.bullet" viewBox="0 0 24 24"><path d="M9 6.5h11M9 12h11M9 17.5h11"/><circle cx="4.75" cy="6.5" r=".9" fill="currentColor"/><circle cx="4.75" cy="12" r=".9" fill="currentColor"/><circle cx="4.75" cy="17.5" r=".9" fill="currentColor"/></symbol>
+    <symbol id="chevron.down" viewBox="0 0 24 24"><path d="m7 10 5 5 5-5"/></symbol>
+    <symbol id="xmark" viewBox="0 0 24 24"><path d="M7 7l10 10M17 7 7 17"/></symbol>
+    <symbol id="square.and.arrow.down" viewBox="0 0 24 24"><path d="M12 3.75v11M8 11l4 4 4-4"/><path d="M8.5 8.25H6.5a1.75 1.75 0 0 0-1.75 1.75v8.25a1.75 1.75 0 0 0 1.75 1.75h11a1.75 1.75 0 0 0 1.75-1.75V10a1.75 1.75 0 0 0-1.75-1.75h-2"/></symbol>
+    <symbol id="photo.small" viewBox="0 0 24 24"><rect x="5" y="6" width="14" height="12" rx="2"/></symbol>
+    <symbol id="photo.large" viewBox="0 0 24 24"><rect x="2.5" y="4" width="19" height="16" rx="2.5"/></symbol>
+  </svg>
+
+  <div class="window">
+    <!-- Sidebar: the window material (Mica) shows through here -->
+    <aside class="sidebar" aria-label="Sidebar">
+      <div class="side-group">
+        <div class="side-heading">Device</div>
+        <div class="device-row">
+          <svg class="row-icon"><use href="#iphone"/></svg>
+          <div class="device-text">
+            <div class="device-name" id="deviceName">Looking for iPhone…</div>
+            <div class="device-status" id="deviceStatus">Connect and unlock your iPhone</div>
+          </div>
+          <button class="icon-button" id="rescanBtn" title="Scan Again" aria-label="Scan Again"><svg><use href="#arrow.clockwise"/></svg></button>
+        </div>
+        <div class="scan-progress" id="scanProgress" hidden><progress id="scanBar" max="100" value="0"></progress></div>
+      </div>
+
+      <div class="side-group grow">
+        <div class="side-heading">Library</div>
+        <nav class="source-list" id="folders" aria-label="Months">
+          <button class="source-row selected" data-folder="*">
+            <svg class="row-icon"><use href="#photo.on.rectangle"/></svg>
+            <span class="row-label">All Items</span>
+            <span class="row-trailing" id="allCount"></span>
+          </button>
+        </nav>
+      </div>
+
+      <div class="side-group">
+        <div class="side-heading">Import To</div>
+        <div class="dest">
+          <svg class="row-icon"><use href="#folder"/></svg>
+          <div class="dest-path" id="destPath"></div>
+        </div>
+        <div class="dest-actions">
+          <button class="push-button" id="browseBtn">Change…</button>
+          <button class="push-button" id="openDestBtn">Show in Explorer</button>
+        </div>
+      </div>
+
+      <div class="side-group">
+        <div class="side-heading">Options</div>
+        <label class="check-row"><input type="checkbox" data-opt="skip_existing"><span>Skip items already imported</span></label>
+        <label class="check-row"><input type="checkbox" data-opt="rename_folders"><span>Name folders by month (2022-07)</span></label>
+        <label class="check-row" id="heicRow"><input type="checkbox" data-opt="convert_heic"><span>Also save a JPEG of HEIC photos</span></label>
+      </div>
+    </aside>
+
+    <main class="content">
+      <!-- Toolbar: the one glass surface; photos scroll underneath it -->
+      <header class="toolbar" id="toolbar">
+        <div class="toolbar-title">
+          <div class="title" id="viewTitle">All Items</div>
+          <div class="subtitle" id="viewSubtitle"></div>
+        </div>
+        <div class="segmented" id="filters" role="tablist" aria-label="Show">
+          <button role="tab" data-filter="all" aria-selected="true">All</button>
+          <button role="tab" data-filter="new" aria-selected="false">Not Imported</button>
+          <button role="tab" data-filter="imported" aria-selected="false">Imported</button>
+        </div>
+        <div class="toolbar-trailing">
+          <div class="menu-anchor">
+            <button class="push-button" id="selectMenuBtn" aria-haspopup="menu">Select<svg class="chev"><use href="#chevron.down"/></svg></button>
+            <div class="menu" id="selectMenu" role="menu" hidden>
+              <button role="menuitem" data-select="new">Items Not Imported</button>
+              <button role="menuitem" data-select="shown">All Shown Items<span class="kbd">Ctrl+A</span></button>
+              <div class="menu-sep"></div>
+              <button role="menuitem" data-select="none">None<span class="kbd">Esc</span></button>
+            </div>
+          </div>
+          <button class="icon-button" id="activityBtn" title="Activity" aria-label="Activity"><svg><use href="#list.bullet"/></svg><span class="badge" id="errBadge" hidden></span></button>
+          <button class="push-button prominent" id="importBtn" disabled><svg><use href="#square.and.arrow.down"/></svg><span id="importLabel">Import</span></button>
+          <button class="push-button" id="stopBtn" hidden>Stop Import</button>
+        </div>
+      </header>
+
+      <div class="scroll" id="scroll">
+        <div class="grid" id="grid"></div>
+        <div class="empty" id="empty" hidden>
+          <svg class="empty-icon"><use href="#iphone"/></svg>
+          <div class="empty-title" id="emptyTitle">Connect Your iPhone</div>
+          <div class="empty-body" id="emptyBody">Plug it in with a cable, unlock it, and tap Trust.</div>
+          <button class="push-button" id="emptyAction" hidden>Scan Again</button>
+        </div>
+      </div>
+
+      <!-- Status bar: small contextual information only (like Finder's) -->
+      <footer class="statusbar">
+        <div class="status-text" id="statusText"></div>
+        <progress class="status-progress" id="importBar" max="100" value="0" hidden></progress>
+        <div class="zoom" title="Thumbnail Size">
+          <svg><use href="#photo.small"/></svg>
+          <input type="range" id="zoom" min="80" max="240" step="4" aria-label="Thumbnail size">
+          <svg><use href="#photo.large"/></svg>
+        </div>
+      </footer>
+    </main>
+
+    <aside class="inspector" id="activity" hidden aria-label="Activity">
+      <header><span>Activity</span><button class="icon-button" id="activityClose" aria-label="Close"><svg><use href="#xmark"/></svg></button></header>
+      <ol class="log" id="log"></ol>
+    </aside>
+  </div>
+  <script src="app.js"></script>
+</body>
+</html>
