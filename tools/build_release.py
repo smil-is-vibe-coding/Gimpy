@@ -70,6 +70,9 @@ def main():
         "--collect-all", "webview",
         "--collect-all", "pillow_heif",
         "--hidden-import", "clr",
+        # pywin32 imports this from C code when it converts COM dates; without it every
+        # photo date comes back unknown in the packaged app
+        "--hidden-import", "win32timezone",
         "--exclude-module", "tkinter",
         "--workpath", str(build), "--distpath", str(dist), "--specpath", str(build),
         str(ROOT / "gimpy.py"),

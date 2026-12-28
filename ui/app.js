@@ -141,9 +141,13 @@ function ensureDay(f, day) {
   d.check.setAttribute('aria-label', `Select ${dayLabel(day, f.label)}`);
   d.tiles = $('.tiles', d.el);
   d.meta = $('.day-meta', d.el);
-  // keep days in date order; unknown dates go last
+  // keep days oldest first (the iPhone lists newest first); unknown dates go last
   const key = day || '9999';
-  const after = [...f.days.values()].find(o => (o.day || '9999') > key);
+  let after = null;
+  for (const o of f.days.values()) {
+    const k = o.day || '9999';
+    if (k > key && (!after || k < (after.day || '9999'))) after = o;
+  }
   $('.days', f.section).insertBefore(d.el, after ? after.el : null);
   f.days.set(day, d);
   return d;
@@ -152,19 +156,20 @@ function ensureDay(f, day) {
 function addFiles(folder, files) {
   const f = state.folders.get(folder);
   if (!f) return;
-  const frags = new Map();
   for (const x of files) {
-    const file = { ...x, folder, day: x.day || '' };
+    const file = { ...x, folder, day: x.day || '', t: x.t || 0 };
     file.el = makeTile(file);
     state.files.set(file.id, file);
     f.ids.push(file.id);
     const d = ensureDay(f, file.day);
-    d.ids.push(file.id);
+    // oldest first within the day: insert before the first later item
+    let i = d.ids.length;
+    while (i > 0 && state.files.get(d.ids[i - 1]).t > file.t) i--;
+    const next = i < d.ids.length ? state.files.get(d.ids[i]).el : null;
+    d.ids.splice(i, 0, file.id);
+    d.tiles.insertBefore(file.el, next);
     applyFileClasses(file);
-    if (!frags.has(d)) frags.set(d, document.createDocumentFragment());
-    frags.get(d).append(file.el);
   }
-  for (const [d, frag] of frags) d.tiles.append(frag);
   refreshSoon();
 }
 

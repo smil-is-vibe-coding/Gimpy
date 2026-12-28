@@ -551,7 +551,7 @@ class ImportLog:
 def scan_worker(out_q, stop_event):
     """Streams results to the UI as they are read:
     scan_device -> (scan_folder_start, scan_files*, scan_folder_end)* -> scan_done | scan_fail
-    Each file is sent as (file name, thumbnail key, size, day 'YYYY-MM-DD' or '')."""
+    Each file is sent as (file name, thumbnail key, size, day 'YYYY-MM-DD' or '', time or 0)."""
     pythoncom.CoInitialize()
     try:
         shell = get_shell()
@@ -581,7 +581,8 @@ def scan_worker(out_q, stop_event):
                     break
                 if f.IsFolder:
                     continue
-                batch.append((item_filename(f), item_id(f), item_size(f), local_day(item_mtime(f))))
+                ts = item_mtime(f)
+                batch.append((item_filename(f), item_id(f), item_size(f), local_day(ts), int(ts or 0)))
                 if len(batch) >= SCAN_BATCH:
                     out_q.put(("scan_files", folder_name, batch))
                     batch = []
@@ -1060,12 +1061,12 @@ class Bridge:
 
     def _on_scan_files(self, folder, batch):
         files = []
-        for name, raw, size, day in batch:
+        for name, raw, size, day, ts in batch:
             fid = self._next_id
             self._next_id += 1
             self._files[fid] = {"folder": folder, "name": name, "size": size, "raw": raw}
             self._by_key[(folder, name)] = fid
-            files.append({"id": fid, "name": name, "size": size, "day": day,
+            files.append({"id": fid, "name": name, "size": size, "day": day, "t": ts,
                           "imported": bool(self._index and is_imported(self._index, name, size))})
         self._emit({"type": "files", "folder": folder, "files": files})
 
@@ -1239,7 +1240,26 @@ class Bridge:
         return True
 
 
+def initial_window_rect(width=1280, height=820, margin=24):
+    """Window size and position that fit inside the work area (the screen minus the
+    taskbar), in the logical pixels pywebview uses. None for position: let Windows choose."""
+    try:
+        rect = wintypes.RECT()
+        ctypes.windll.user32.SystemParametersInfoW(0x30, 0, ctypes.byref(rect), 0)  # SPI_GETWORKAREA
+        scale = 96 / (ctypes.windll.user32.GetDpiForSystem() or 96)
+        left, top = rect.left * scale, rect.top * scale
+        avail_w = (rect.right - rect.left) * scale - 2 * margin
+        avail_h = (rect.bottom - rect.top) * scale - 2 * margin
+        w, h = int(max(900, min(width, avail_w))), int(max(600, min(height, avail_h)))
+        x = int(left + max(0, ((rect.right - rect.left) * scale - w) / 2))
+        y = int(top + max(0, ((rect.bottom - rect.top) * scale - h) / 2))
+        return w, h, x, y
+    except Exception:
+        return width, height, None, None
+
+
 def main():
+    import shutil
     import webview
 
     # Own taskbar identity, so Windows shows our icon rather than python.exe's
@@ -1251,9 +1271,10 @@ def main():
     bridge = Bridge()
     ui = RESOURCES / "ui" / "index.html"
     dark = system_dark()
+    w, h, x, y = initial_window_rect()
     window = webview.create_window(
         "Gimpy", url=str(ui), js_api=bridge,
-        width=1280, height=820, min_size=(900, 600),
+        width=w, height=h, x=x, y=y, min_size=(900, 600),
         transparent=True, background_color="#000000",
     )
     bridge._window = window
@@ -1264,7 +1285,11 @@ def main():
         bridge._backdrop = apply_window_effects(window, dark)
         bridge._emit({"type": "backdrop", "value": bridge._backdrop})
 
-    webview.start(on_start, private_mode=False, storage_path=str(SETTINGS_PATH.parent / "webview"))
+    # Private mode: a fresh browser profile on a random local port each run. The page keeps
+    # nothing in browser storage, and a persistent profile on pywebview's fixed port served
+    # a cached copy of an older version's page after an update.
+    shutil.rmtree(SETTINGS_PATH.parent / "webview", ignore_errors=True)  # that old cache
+    webview.start(on_start, private_mode=True)
 
 
 if __name__ == "__main__":

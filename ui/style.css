@@ -99,10 +99,11 @@ svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width:
 .sidebar {
   display: flex; flex-direction: column; gap: 14px; min-height: 0;
   padding: 12px 10px 14px; background: var(--sidebar-tint);
+  overflow-y: auto; scrollbar-width: thin;     /* short windows: scroll instead of cutting off */
   border-right: 1px solid var(--separator-soft);
 }
 .side-group { display: flex; flex-direction: column; min-height: 0; }
-.side-group.grow { flex: 1; }
+.side-group.grow { flex: 1; min-height: 132px; }
 .side-heading { font: 600 11px/14px var(--font); color: var(--label-2); padding: 0 8px 4px; }
 
 .row-icon { width: 17px; height: 17px; color: var(--accent); }
