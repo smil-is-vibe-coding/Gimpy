@@ -28,7 +28,7 @@ Windows SmartScreen may warn about an unrecognised app the first time, because t
 
 ## Features
 
-- **Grouped by day.** Each month is split into days (*Friday, 5 July*, *Saturday, 13 July*…), each with its own checkbox that selects or clears that whole day.
+- **Grouped by day.** Each month is split into days (*Friday, 5 July*, *Saturday, 13 July*…), oldest first, each with its own checkbox that selects or clears that whole day. The date is when the photo was taken, in your PC's time zone.
 - **Live scan.** Months, days and thumbnails appear while the iPhone is still being read. Selecting and importing unlock once every folder has been read.
 - **Pick what to import.** Select single photos, a range (Shift+click), a whole day, a whole month, everything shown, or only photos that aren't imported yet.
 - **Filters.** *All*, *Not imported* and *Imported*, with counts. Imported photos carry an **Imported** label. Each month in the sidebar shows how many photos aren't imported yet, or a checkmark when all of them are. Click a month to show only that month.
@@ -67,6 +67,8 @@ python tools/build_release.py
 
 This redraws the icon, builds the app with PyInstaller, and writes `release/Gimpy-<version>-win64.zip`. The unzipped app is in `dist/Gimpy/`. The version comes from `__version__` in `gimpy.py`.
 
+The build script bundles `win32timezone` explicitly. pywin32 imports it from C code when it converts dates, so PyInstaller can't see it, and without it every photo shows as *Date Unknown* in the packaged app.
+
 The release is a folder rather than a single `.exe`: it starts in about a second instead of unpacking itself on every launch, and antivirus tools flag it less often.
 
 ## Using it
@@ -104,6 +106,9 @@ So the app:
 Each refused file costs about 20 seconds. Everything else copies at USB speed, which was about 20–37 MB/s in testing.
 
 ## Troubleshooting
+
+**Photos appear under "Date Unknown".** The iPhone didn't report a date for them. They're imported into the month folder rather than a day folder.
+
 
 **Some files fail with "the iPhone refused the transfer".** The PC can't do anything about these; the phone won't send them as they are. Try:
 
@@ -148,8 +153,20 @@ requirements-dev.txt Adds PyInstaller, for building releases
 
 - **Device access.** The iPhone is reached through the Windows Shell (`Shell.Application`), like File Explorer. Each file's Shell ID is used to read it as a stream and to get its thumbnail (`IShellItemImageFactory`, through `ctypes`).
 - **Threads.** Scanning, importing and a single *device reader* (thumbnails and photo previews) run on their own threads. They report back through queues. A pump thread sends updates to the page in batches through `evaluate_js`, and the page calls Python through `window.pywebview.api`.
-- **Window.** pywebview shows `ui/index.html` in WebView2 with a transparent background. On Windows 11 the app turns on the Mica backdrop through `DwmSetWindowAttribute`, and the page tells Python when Windows switches between light and dark so the title bar matches.
+- **Window.** pywebview shows `ui/index.html` in WebView2 with a transparent background. On Windows 11 the app turns on the Mica backdrop through `DwmSetWindowAttribute`, and the page tells Python when Windows switches between light and dark so the title bar matches. The window opens sized to fit above the taskbar. WebView2 runs in private mode: the page keeps nothing in browser storage, and a persistent profile served a cached copy of an older version's page after an update.
 - **Translucency.** Only the toolbar and the Select menu use CSS `backdrop-filter`, and nothing animates behind them. Animated backgrounds under `backdrop-filter` made WebView2 drop whole frames in an earlier version.
+
+## Changelog
+
+**1.1.0**
+- Photos are grouped by day inside each month, with a checkbox per day.
+- Imports go into one folder per day (`2026-12\2026-12-21\`) by default; turn off **Put each day in its own folder** to use month folders only.
+- The window fits above the taskbar, and the sidebar scrolls in short windows.
+- Fixed: the packaged app showing an older cached version of the window after an update.
+- Fixed: every photo showing as *Date Unknown* in the packaged app.
+
+**1.0.0**
+- First release.
 
 ## Limitations
 
