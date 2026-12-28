@@ -9,6 +9,7 @@ Copies photos and videos from a USB-connected iPhone to a folder on your PC.
 - Copy engine reads each file from the iPhone itself, verifies it, and recovers the
   Windows MTP driver when the iPhone refuses a file (see the comments at "Copy engine")
 - Writes a per-file log (import_log_*.txt) in the destination
+- Groups photos by day within each month; imports into one folder per day by default
 - Optional: month folders named YYYY-MM, and a JPG copy of HEIC photos
 
 The window is an HTML/CSS page (ui/) shown with pywebview on WebView2; the sidebar
@@ -335,6 +336,17 @@ def item_mtime(item):
     return None
 
 
+def local_day(ts):
+    """Unix timestamp -> 'YYYY-MM-DD' in the PC's time zone, or '' when unknown.
+    (For iPhone files System.DateModified is the time the photo was taken, in UTC.)"""
+    if not ts:
+        return ""
+    try:
+        return time.strftime("%Y-%m-%d", time.localtime(ts))
+    except (OverflowError, OSError, ValueError):
+        return ""
+
+
 # --------------------------------------------------------------------------- #
 # Copy engine: reads the file straight from the iPhone in chunks and writes it
 # ourselves, instead of Shell CopyHere (fire-and-forget, hides errors, so a
@@ -539,7 +551,7 @@ class ImportLog:
 def scan_worker(out_q, stop_event):
     """Streams results to the UI as they are read:
     scan_device -> (scan_folder_start, scan_files*, scan_folder_end)* -> scan_done | scan_fail
-    Each file is sent as (file name, thumbnail key, size)."""
+    Each file is sent as (file name, thumbnail key, size, day 'YYYY-MM-DD' or '')."""
     pythoncom.CoInitialize()
     try:
         shell = get_shell()
@@ -569,7 +581,7 @@ def scan_worker(out_q, stop_event):
                     break
                 if f.IsFolder:
                     continue
-                batch.append((item_filename(f), item_id(f), item_size(f)))
+                batch.append((item_filename(f), item_id(f), item_size(f), local_day(item_mtime(f))))
                 if len(batch) >= SCAN_BATCH:
                     out_q.put(("scan_files", folder_name, batch))
                     batch = []
@@ -593,8 +605,10 @@ def device_reachable():
         return False
 
 
-def copy_worker(out_q, stop_event, selection, dest_root, rename_folders, convert, skip_existing):
-    """selection: {device folder name: set of file names to import}."""
+def copy_worker(out_q, stop_event, selection, dest_root, rename_folders, convert, skip_existing,
+                day_folders=True):
+    """selection: {device folder name: set of file names to import}.
+    Files go to <month>/<YYYY-MM-DD>/ when day_folders is on, else to <month>/."""
     pythoncom.CoInitialize()
     copied = skipped = failed = converted = 0
     log = None
@@ -654,6 +668,10 @@ def copy_worker(out_q, stop_event, selection, dest_root, rename_folders, convert
                 break
 
             sub = pretty_folder_name(folder_name) if rename_folders else folder_name
+            mtime = item_mtime(f)
+            day = local_day(mtime) if day_folders else ""
+            if day:
+                sub = f"{sub}/{day}"
             rel = f"{sub}/{filename}"
 
             if skip_existing and is_imported(index, filename, size):
@@ -689,7 +707,6 @@ def copy_worker(out_q, stop_event, selection, dest_root, rename_folders, convert
                         retries += 1
                 final = unique_path(dest_dir / filename)
                 os.replace(part, final)
-                mtime = item_mtime(f)
                 if mtime:
                     os.utime(final, (mtime, mtime))
                 index.setdefault(filename.lower(), {})[written] = str(final)
@@ -863,7 +880,7 @@ class DeviceWorker(threading.Thread):
 # Settings
 # --------------------------------------------------------------------------- #
 
-__version__ = "1.0.0"
+__version__ = "1.1.0"
 APP_ID = "Gimpy.App"
 # Bundled files (ui/, assets/) sit next to this script, or in PyInstaller's unpack folder
 RESOURCES = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent))
@@ -873,6 +890,7 @@ DEFAULT_SETTINGS = {
     "dest": str(Path.home() / "Pictures" / "iPhone"),
     "skip_existing": True,
     "rename_folders": True,
+    "day_folders": True,
     "convert_heic": False,
     "tile": 120,
 }
@@ -1042,12 +1060,12 @@ class Bridge:
 
     def _on_scan_files(self, folder, batch):
         files = []
-        for name, raw, size in batch:
+        for name, raw, size, day in batch:
             fid = self._next_id
             self._next_id += 1
             self._files[fid] = {"folder": folder, "name": name, "size": size, "raw": raw}
             self._by_key[(folder, name)] = fid
-            files.append({"id": fid, "name": name, "size": size,
+            files.append({"id": fid, "name": name, "size": size, "day": day,
                           "imported": bool(self._index and is_imported(self._index, name, size))})
         self._emit({"type": "files", "folder": folder, "files": files})
 
@@ -1217,7 +1235,7 @@ class Bridge:
         s = self._settings
         threading.Thread(target=copy_worker, daemon=True,
                          args=(self._q, self._copy_stop, selection, dest, s["rename_folders"],
-                               s["convert_heic"] and HEIC_OK, s["skip_existing"])).start()
+                               s["convert_heic"] and HEIC_OK, s["skip_existing"], s["day_folders"])).start()
         return True
 
 

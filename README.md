@@ -12,7 +12,7 @@ A Windows app that copies photos and videos from an iPhone over USB, with an int
 
 ## Download
 
-Get `Gimpy-1.0.0-win64.zip` from the [latest release](https://github.com/smil-is-vibe-coding/Gimpy/releases/latest), unzip it anywhere, and run `Gimpy.exe`. Nothing to install, and Python isn't needed.
+Get `Gimpy-1.1.0-win64.zip` from the [latest release](https://github.com/smil-is-vibe-coding/Gimpy/releases/latest), unzip it anywhere, and run `Gimpy.exe`. Nothing to install, and Python isn't needed.
 
 Windows SmartScreen may warn about an unrecognised app the first time, because the release isn't code-signed. Choose **More info › Run anyway**.
 
@@ -28,13 +28,15 @@ Windows SmartScreen may warn about an unrecognised app the first time, because t
 
 ## Features
 
-- **Live scan.** Months and thumbnails appear while the iPhone is still being read. Selecting and importing unlock once every folder has been read.
-- **Pick what to import.** Select single photos, a range (Shift+click), a whole month, everything shown, or only photos that aren't imported yet.
+- **Grouped by day.** Each month is split into days (*Friday, 5 July*, *Saturday, 13 July*…), each with its own checkbox that selects or clears that whole day.
+- **Live scan.** Months, days and thumbnails appear while the iPhone is still being read. Selecting and importing unlock once every folder has been read.
+- **Pick what to import.** Select single photos, a range (Shift+click), a whole day, a whole month, everything shown, or only photos that aren't imported yet.
 - **Filters.** *All*, *Not imported* and *Imported*, with counts. Imported photos carry an **Imported** label. Each month in the sidebar shows how many photos aren't imported yet, or a checkmark when all of them are. Click a month to show only that month.
 - **Open any photo.** Click a photo to open it in your default viewer. If it's already imported, the PC copy opens. If it's still on the iPhone, it's fetched first.
 - **Skips what you already have.** A photo counts as imported when a file with the same name and size exists anywhere under the destination folder, in any subfolder and under either folder-naming option.
 - **Verified copies.** Every file is checked against the size from the scan and against its file type before it's saved. See [How copying works](#how-copying-works).
 - **Logs.** Each import writes `import_log_<date>.txt` in the destination, with one line per file: copied, skipped or failed, plus size, speed and the reason for any failure. The **Activity** panel in the app shows the same messages.
+- **Day folders.** By default each day gets its own folder inside its month, like `2022-07\2022-07-16\`. Turn off **Put each day in its own folder** to put a whole month in one folder instead.
 - **Options.** Name folders `YYYY-MM` (for example `202207_a` becomes `2022-07`), and optionally save a JPG copy of HEIC photos.
 - **Follows Windows light and dark mode.** The design follows Apple's Human Interface Guidelines, using the values from [apple-design-skill](https://github.com/dickwu/apple-design-skill): system colors, one accent color, and a source-list sidebar. The sidebar shows the Windows 11 Mica material, and the toolbar is the only translucent surface; photos scroll underneath it. There are no gradients or glows. Light or dark follows the Windows setting automatically. Your destination, options and thumbnail size are saved between runs.
 
@@ -74,6 +76,7 @@ The release is a folder rather than a single `.exe`: it starts in about a second
 3. Pick photos. After a scan, everything not imported yet is selected for you.
    - Click the circle on a photo, or Ctrl+click it, to select or deselect it.
    - Shift+click selects a range.
+   - The checkbox next to a date selects or clears every shown photo from that day. A dash means some of that day's photos are selected.
    - **Select All** / **Deselect All** next to a month title handles the whole month.
    - The **Select** menu in the toolbar has **Items Not Imported**, **All Shown Items** and **None**. Ctrl+A selects everything shown; Esc clears the selection.
 4. Click **Import** at the right of the toolbar. The status bar at the bottom shows progress, speed and time left, and the result stays there when the import ends. **Stop Import** finishes cleanly; nothing half-copied is left behind. Messages and errors are also listed in **Activity** (the list button in the toolbar).
@@ -121,7 +124,7 @@ Files that were already copied are skipped next time, so only the failed ones ar
 
 | What | Where |
 | --- | --- |
-| Imported photos | The **Import To** folder, as `YYYY-MM\IMG_1234.JPG` (or the iPhone's folder names) |
+| Imported photos | The **Import To** folder, as `YYYY-MM\YYYY-MM-DD\IMG_1234.JPG`, or `YYYY-MM\IMG_1234.JPG` with day folders off (or the iPhone's folder names instead of `YYYY-MM`) |
 | Import logs | `import_log_<date>.txt` in the **Import To** folder |
 | Settings (destination, options, thumbnail size) | `%APPDATA%\Gimpy\settings.json` |
 | Photos opened straight from the iPhone | `%TEMP%\gimpy_open\` |

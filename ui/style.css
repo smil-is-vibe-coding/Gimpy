@@ -214,6 +214,17 @@ progress::-webkit-progress-value { background: var(--accent); border-radius: 2px
 .sec-select:hover { background: var(--fill-3); }
 .sec-select:disabled { opacity: .4; }
 
+/* day groups inside a month */
+.day { padding-top: 4px; }
+.day + .day { padding-top: 14px; }
+.day.hidden { display: none; }
+.day-head { display: flex; align-items: center; gap: 8px; min-height: 28px; padding-bottom: 4px; }
+.day-label { display: inline-flex; align-items: center; gap: 8px; }
+.day-check { margin: 0; width: 14px; height: 14px; accent-color: var(--accent); flex: none; }
+.day-check:disabled { opacity: .4; }
+.day-title { font: 600 13px/16px var(--font); }       /* macOS Headline */
+.day-meta { color: var(--label-2); }
+
 .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--tile, 120px), 1fr)); gap: 3px; }
 
 .tile { position: relative; aspect-ratio: 1; overflow: hidden; background: var(--fill-3); border-radius: 3px; }

@@ -82,13 +82,13 @@ function log(text, level = 'info') {
 function ensureFolder(folder, label) {
   let f = state.folders.get(folder);
   if (f) return f;
-  f = { folder, label, ids: [], done: false };
+  f = { folder, label, ids: [], done: false, days: new Map() };
 
   f.section = document.createElement('section');
   f.section.className = 'section';
   f.section.dataset.folder = folder;
   f.section.innerHTML = `<header class="sec-head"><h2 class="sec-title" style="margin:0">${esc(monthLabel(label))}</h2>
-      <div class="sec-meta"></div><button class="sec-select">Select All</button></header><div class="tiles"></div>`;
+      <div class="sec-meta"></div><button class="sec-select">Select All</button></header><div class="days"></div>`;
   $('#grid').append(f.section);
 
   f.row = document.createElement('button');
@@ -116,19 +116,55 @@ function makeTile(file) {
   return el;
 }
 
+/* Day groups inside a month: one per calendar day ('YYYY-MM-DD'; '' = date unknown),
+   oldest first, each with a checkbox that selects or clears every shown item of that day. */
+function dayLabel(day, monthKey) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(day);
+  if (!m) return 'Date Unknown';
+  const date = new Date(+m[1], +m[2] - 1, +m[3]);
+  const opts = { weekday: 'long', day: 'numeric', month: 'long' };
+  if (`${m[1]}-${m[2]}` !== monthKey) opts.year = 'numeric';   // a day outside the folder's month
+  return date.toLocaleDateString(undefined, opts);
+}
+
+function ensureDay(f, day) {
+  let d = f.days.get(day);
+  if (d) return d;
+  d = { day, ids: [] };
+  d.el = document.createElement('div');
+  d.el.className = 'day';
+  d.el.dataset.day = day;
+  d.el.innerHTML = `<div class="day-head"><label class="day-label"><input type="checkbox" class="day-check">
+      <span class="day-title">${esc(dayLabel(day, f.label))}</span></label><span class="day-meta"></span></div>
+      <div class="tiles"></div>`;
+  d.check = $('.day-check', d.el);
+  d.check.setAttribute('aria-label', `Select ${dayLabel(day, f.label)}`);
+  d.tiles = $('.tiles', d.el);
+  d.meta = $('.day-meta', d.el);
+  // keep days in date order; unknown dates go last
+  const key = day || '9999';
+  const after = [...f.days.values()].find(o => (o.day || '9999') > key);
+  $('.days', f.section).insertBefore(d.el, after ? after.el : null);
+  f.days.set(day, d);
+  return d;
+}
+
 function addFiles(folder, files) {
   const f = state.folders.get(folder);
   if (!f) return;
-  const frag = document.createDocumentFragment();
+  const frags = new Map();
   for (const x of files) {
-    const file = { ...x, folder };
+    const file = { ...x, folder, day: x.day || '' };
     file.el = makeTile(file);
     state.files.set(file.id, file);
     f.ids.push(file.id);
+    const d = ensureDay(f, file.day);
+    d.ids.push(file.id);
     applyFileClasses(file);
-    frag.append(file.el);
+    if (!frags.has(d)) frags.set(d, document.createDocumentFragment());
+    frags.get(d).append(file.el);
   }
-  $('.tiles', f.section).append(frag);
+  for (const [d, frag] of frags) d.tiles.append(frag);
   refreshSoon();
 }
 
@@ -189,6 +225,7 @@ function refresh() {
     if (inSource) { viewN += n; viewNew += nNew; viewShown += visible; }
 
     f.section.classList.toggle('hidden', !inSource || visible === 0);
+    if (inSource) refreshDays(f, locked);
     $('.sec-meta', f.section).textContent = f.done
       ? `${plural(n, 'item')} · ${nNew ? `${num(nNew)} not imported` : 'all imported'}`
       : `${plural(n, 'item')} so far`;
@@ -224,6 +261,23 @@ function refresh() {
   updateDevice();
   updateImportControls();
   updateStatus();
+}
+
+function refreshDays(f, locked) {
+  for (const d of f.days.values()) {
+    let n = 0, nNew = 0, visible = 0, sel = 0;
+    for (const id of d.ids) {
+      const file = state.files.get(id);
+      n++;
+      if (!file.imported) nNew++;
+      if (matchesFilter(file)) { visible++; if (state.selected.has(id)) sel++; }
+    }
+    d.el.classList.toggle('hidden', visible === 0);
+    d.meta.textContent = `${plural(n, 'item')}${nNew === 0 ? ' · all imported' : nNew < n ? ` · ${num(nNew)} not imported` : ''}`;
+    d.check.checked = visible > 0 && sel === visible;
+    d.check.indeterminate = sel > 0 && sel < visible;
+    d.check.disabled = locked;
+  }
 }
 
 function updateDevice() {
@@ -554,6 +608,16 @@ function wire() {
     }
     setSelected([id], !state.selected.has(id));
     state.anchor = id;
+  });
+
+  // day checkbox: select or clear every shown item of that day
+  $('#grid').addEventListener('change', e => {
+    if (!e.target.matches('.day-check')) return;
+    const box = e.target;
+    const f = state.folders.get(box.closest('.section').dataset.folder);
+    const d = f && f.days.get(box.closest('.day').dataset.day);
+    if (!d || locked()) { refreshSoon(); return; }
+    setSelected(d.ids.filter(id => matchesFilter(state.files.get(id))), box.checked);
   });
 
   $('#folders').addEventListener('click', e => {
